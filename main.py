@@ -4,68 +4,58 @@ import time
 import random
 from datetime import datetime
 
-# --- SAYFA AYARLARI ---
+# Sayfa yapılandırması
 st.set_page_config(page_title="TwinCare Dijital İkiz", layout="wide")
-st.title("🏥 TwinCare: Evde Bakım Dijital İkiz Karar Destek Sistemi")
+st.title("🏥 TwinCare: Dijital İkiz Karar Destek Sistemi")
+st.write("Öğretmenimle hazırladığımız IoT tabanlı hemşirelik projesi prototipi.")
 
-# --- SİMÜLE EDİLMİŞ VERİ FONKSİYONU ---
-def get_sensor_data():
-    return {
-        "timestamp": datetime.now().strftime("%H:%M:%S"),
-        "heart_rate": random.randint(55, 115),
-        "humidity": random.randint(30, 80),
-        "inactivity_min": random.choice([10, 30, 130, 150]) # Bazen sınırı aşsın
-    }
-
-# --- DASHBOARD ARAYÜZÜ ---
+# Veri akışı için sütunlar
 col1, col2 = st.columns([1, 2])
 
 with col1:
-    st.header("👤 Hasta Dijital Kopyası")
-    placeholder = st.empty() # Canlı veri için yer tutucu
+    st.header("👤 Hasta Durumu")
+    bilgi_alani = st.empty()
 
 with col2:
-    st.header("📊 Klinik Seyir ve Analiz")
-    chart_placeholder = st.empty()
+    st.header("📊 Nabız Takibi")
+    grafik_alani = st.empty()
 
-# Veri saklamak için bir liste (Grafik için)
-if 'history' not in st.session_state:
-    st.session_state.history = pd.DataFrame(columns=["timestamp", "heart_rate"])
+# Geçmiş veriyi saklamak için
+if 'gecmis' not in st.session_state:
+    st.session_state.gecmis = pd.DataFrame(columns=["Zaman", "Nabız"])
 
-# --- ANA DÖNGÜ ---
+# Canlı Simülasyon Döngüsü
 while True:
-    data = get_sensor_data()
-    
-    # Dijital İkiz Mantığı (NANDA Entegrasyonu)
-    status_color = "🟢 Stabil"
-    alert_msg = "Sistem Normal: Rutin takip devam ediyor."
-    bg_color = "#e6fffa" # Yeşil arka plan
+    nabiz = random.randint(62, 108)
+    hareket_yok = random.choice([20, 45, 135]) # 120 dakikayı aşan durum simülasyonu
+    su_an = datetime.now().strftime("%H:%M:%S")
 
-    if data["inactivity_min"] > 120:
-        status_color = "🔴 ACİL - RİSK YÜKSEK"
-        alert_msg = "⚠️ NANDA: Deri Bütünlüğünde Bozulma Riski! NIC: Pozisyon değiştirme önerilir."
-        bg_color = "#fff5f5" # Kırmızı arka plan
-    elif data["heart_rate"] > 100 or data["heart_rate"] < 60:
-        status_color = "🟡 RİSKLİ"
-        alert_msg = "⚠️ NANDA: Kardiyak Çıktıda Azalma Riski. Nabız kontrolü önerilir."
-        bg_color = "#fffaf0" # Sarı arka plan
+    # Karar Destek Mantığı (NANDA Entegrasyonu)
+    durum_rengi = "green"
+    mesaj = "✅ Durum Stabil. Rutin bakıma devam."
+    uyari_tipi = "success"
 
-    # Sol Paneli Güncelle (Trafik Işığı)
-    with placeholder.container():
-        st.markdown(f"""
-            <div style="padding:20px; border-radius:10px; background-color:{bg_color}; border: 2px solid #ddd;">
-                <h3>Durum: {status_color}</h3>
-                <p><b>Nabız:</b> {data['heart_rate']} bpm</p>
-                <p><b>Oda Nemi:</b> %{data['humidity']}</p>
-                <p><b>Hareketsizlik Süresi:</b> {data['inactivity_min']} dakika</p>
-                <hr>
-                <p><b>Hemşirelik Önerisi:</b><br>{alert_msg}</p>
-            </div>
-        """, unsafe_allow_status=True)
+    if hareket_yok > 120:
+        durum_rengi = "red"
+        mesaj = "🚨 NANDA: Deri Bütünlüğünde Bozulma Riski! NIC: Pozisyon değişimi gerekli."
+        uyari_tipi = "error"
+    elif nabiz > 100:
+        durum_rengi = "orange"
+        mesaj = "⚠️ Nabız Yüksek: Dinlenme ve vital takibi önerilir."
+        uyari_tipi = "warning"
 
-    # Sağ Paneli Güncelle (Grafik)
-    new_data = pd.DataFrame({"timestamp": [data["timestamp"]], "heart_rate": [data["heart_rate"]]})
-    st.session_state.history = pd.concat([st.session_state.history, new_data]).tail(10)
-    chart_placeholder.line_chart(st.session_state.history.set_index("timestamp"))
+    # Arayüzü Güncelle
+    with bilgi_alani.container():
+        st.metric("Anlık Nabız", f"{nabiz} bpm")
+        st.metric("Hareketsizlik", f"{hareket_yok} dk")
+        st.divider()
+        if uyari_tipi == "success": st.success(mesaj)
+        elif uyari_tipi == "warning": st.warning(mesaj)
+        else: st.error(mesaj)
 
-    time.sleep(2) # 2 saniyede bir güncelle
+    # Grafiği Güncelle
+    yeni_veri = pd.DataFrame({"Zaman": [su_an], "Nabız": [nabiz]})
+    st.session_state.gecmis = pd.concat([st.session_state.gecmis, yeni_veri]).tail(15)
+    grafik_alani.line_chart(st.session_state.gecmis.set_index("Zaman"))
+
+    time.sleep(3) # 3 saniyede bir veriyi yeniler
